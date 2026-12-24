@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Панорама 360°</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="viewer">
+<div id="pano"></div>
+<header id="caption" hidden><b id="title"></b><span id="scene"></span></header>
+<div id="progress"></div>
+<nav id="tools" hidden>
+  <button id="rotate" type="button" aria-pressed="false">Вращение</button>
+  <button id="gyro" type="button" aria-pressed="false" hidden>Гироскоп</button>
+  <button id="full" type="button">Во весь экран</button>
+</nav>
+<div id="strip" hidden></div>
+<div id="message" role="status">Загрузка…</div>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

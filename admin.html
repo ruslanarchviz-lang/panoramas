@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Мои панорамы — кабинет</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="admin">
+<main>
+  <form id="login" hidden>
+    <h1>Кабинет панорам</h1>
+    <p class="dim">Вход по ключу GitHub. Создайте его на <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">странице ключей</a>: доступ только к этому репозиторию, право Contents — Read and write.</p>
+    <label>Имя пользователя GitHub<input id="owner" required autocomplete="off"></label>
+    <label>Название репозитория<input id="repo" required autocomplete="off"></label>
+    <label>Ключ доступа<input id="token" type="password" required autocomplete="off"></label>
+    <label class="check"><input id="remember" type="checkbox"> Запомнить на этом компьютере</label>
+    <button class="btn main">Войти</button>
+  </form>
+
+  <div id="status" role="status"></div>
+
+  <section id="list" hidden>
+    <div class="bar"><h1>Мои туры</h1><span class="grow"></span>
+      <button class="btn main" id="new" type="button">Создать тур</button>
+      <button class="btn" id="logout" type="button">Выйти</button></div>
+    <div id="tours"></div>
+  </section>
+
+  <section id="editor" hidden>
+    <div class="bar">
+      <button class="btn" id="back" type="button">К списку</button>
+      <span class="grow"></span>
+      <button class="btn" id="copy" type="button">Скопировать ссылку</button>
+      <button class="btn" id="embed" type="button">Код для сайта</button>
+      <button class="btn bad" id="deltour" type="button">Удалить тур</button>
+      <button class="btn main" id="publish" type="button">Опубликовать</button>
+    </div>
+    <div class="cols">
+      <div>
+        <label>Название тура<input id="tourtitle" maxlength="120"></label>
+        <label id="drop"><input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple>Перетащите панорамы сюда<br>или нажмите, чтобы выбрать</label>
+        <h2>Панорамы</h2>
+        <div id="scenes"></div>
+      </div>
+      <div class="mid">
+        <div id="stage"></div>
+        <div id="stagebar">
+          <button class="btn" id="add" type="button" aria-pressed="false">Добавить переход</button>
+          <button class="btn" id="setview" type="button">Сделать этот ракурс стартовым</button>
+        </div>
+      </div>
+      <div id="props">
+        <h2>Выбранная панорама</h2>
+        <label>Название<input id="scenename" maxlength="80"></label>
+        <div class="bar">
+          <button class="btn small" id="first" type="button">Открывать первой</button>
+          <button class="btn small" id="up" type="button">Выше</button>
+          <button class="btn small" id="down" type="button">Ниже</button>
+          <button class="btn small bad" id="delscene" type="button">Удалить</button>
+        </div>
+        <h2>Переходы</h2>
+        <div id="links"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="admin.js"></script>
+</body>
+</html>
