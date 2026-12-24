@@ -14,16 +14,22 @@ uniform sampler2D tex; uniform vec2 t; uniform mat3 R;
 void main(){
   vec3 d = normalize(R * vec3(p*t, 1.));
   vec2 uv = vec2(atan(d.x,d.z)/6.283185307+.5, .5-asin(clamp(d.y,-1.,1.))/3.141592654);
-  c = vec4(textureLod(tex, uv, 0.).rgb, 1.);
+  // Уровень детализации по угловому размеру пикселя: без ряби при медленном вращении и без шва
+  float a = max(length(dFdx(d)), length(dFdy(d)));
+  float lod = log2(max(a * float(textureSize(tex,0).x) / 6.283185307, 1e-6)) - .25;
+  c = vec4(textureLod(tex, uv, max(lod, 0.)).rgb, 1.);
 }`;
 
 export class Pano {
   constructor(root) {
     this.root = root;
-    this.yaw = 0; this.pitch = 0; this.fov = 90;
+    this.yaw = 0; this.pitch = 0; this.fov = 90;   // что показано сейчас
+    this.goal = { yaw: 0, pitch: 0, fov: 90 };      // к чему камера плавно идёт
+    this.limit = 90;                                // видимая половина высоты, градусы
     this.spots = [];
     this.gyro = null;
     this.autorotate = false;
+    this.spin = 0; this.idleFrom = 0;
     this.token = 0;
     this.onclick = null;
     root.classList.add('pano');
@@ -62,12 +68,47 @@ export class Pano {
     this.uT = gl.getUniformLocation(prog, 't');
     this.uR = gl.getUniformLocation(prog, 'R');
     this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    this.tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    this.tex = null;
+  }
+
+  // Загружает картинку в видеопамять полосами, чтобы вращение не дёргалось.
+  // Возвращает false, если за это время открыли другую сцену.
+  async upload(bmp, my) {
+    const gl = this.gl, W = bmp.width, H = bmp.height, tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(W, H))) + 1, gl.RGBA8, W, H);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    // Очистка силами видеокарты: иначе браузер делает её сам и подвисает на больших картинках
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    const rows = Math.max(64, Math.floor(4194304 / W));
+    for (let y = 0; y < H; y += rows) {
+      const h = Math.min(rows, H - y), part = await createImageBitmap(bmp, 0, y, W, h);
+      if (my !== this.token) { part.close(); gl.deleteTexture(tex); return false; }
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, part);
+      part.close();
+      if (H > 1024) await new Promise(r => setTimeout(r, 12));
+    }
+    if (my !== this.token) { gl.deleteTexture(tex); return false; }
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (this.tex) gl.deleteTexture(this.tex);
+    this.tex = tex;
+    return true;
   }
 
   // urls: от маленькой картинки к большой; каждая заменяет предыдущую.
@@ -84,9 +125,9 @@ export class Pano {
             if (!r.ok) throw new Error('Картинка не загрузилась (' + r.status + ')');
             const bmp = await createImageBitmap(await r.blob());
             if (my !== this.token) { bmp.close(); return resolve(false); }
-            const gl = this.gl;
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+            const done = await this.upload(bmp, my);
             bmp.close();
+            if (!done) return resolve(false);
             if (!shown) { shown = true; if (view) this.setView(view); resolve(true); }
             this.ready = this.dirty = true;
           } catch (e) { error = e; }
@@ -98,17 +139,38 @@ export class Pano {
     });
   }
 
+  // Мгновенно ставит ракурс. limit — половина высоты картинки в градусах (90 у полной сферы)
   setView(v) {
-    this.vx = this.vy = 0;
-    this.pitch = clamp(v.pitch ?? 0, -90, 90);
-    this.fov = clamp(v.fov ?? 90, 30, 115);
+    this.vx = this.vy = this.spin = 0;
+    this.limit = v.limit ?? 90;
+    this.goal = { yaw: v.yaw ?? 0, pitch: v.pitch ?? 0, fov: v.fov ?? 90 };
+    this.keepInside();
+    ({ yaw: this.yaw, pitch: this.pitch, fov: this.fov } = this.goal);
     if (this.gyro) this.gyro.offset = null, this.gyro.want = v.yaw ?? 0;
-    this.yaw = wrap(v.yaw ?? 0);
+    this.idleFrom = performance.now() + 1500;
     this.dirty = true;
   }
   getView() {
     const r = x => Math.round(x * 100) / 100;
-    return { yaw: r(this.yaw), pitch: r(this.pitch), fov: r(this.fov) };
+    return { yaw: r(wrap(this.yaw)), pitch: r(this.pitch), fov: r(this.fov) };
+  }
+  // Плавно сдвигает ракурс (клавиатура)
+  nudge(yaw, pitch) {
+    this.goal.yaw += yaw; this.goal.pitch += pitch;
+    this.touch();
+  }
+  // Любое действие зрителя останавливает автовращение на несколько секунд
+  touch() { this.spin = 0; this.idleFrom = performance.now() + 4000; }
+
+  // Не даёт заглянуть за верхний и нижний край картинки
+  keepInside() {
+    const g = this.goal, a = this.root.clientWidth / Math.max(1, this.root.clientHeight), k = a > 1 ? a : 1;
+    let max = 115;
+    if (this.limit < 90) max = Math.min(max, 2 * Math.atan(Math.tan(this.limit * RAD) * k) / RAD);
+    g.fov = clamp(g.fov, Math.min(30, max), max);
+    const half = Math.atan(Math.tan(g.fov * RAD / 2) / k) / RAD;
+    const p = this.limit < 90 ? Math.max(0, this.limit - half) : 90;
+    g.pitch = clamp(g.pitch, -p, p);
   }
 
   // Матрица камеры: столбцы right, up, forward в координатах мира
@@ -138,16 +200,23 @@ export class Pano {
   }
 
   tick(dt) {
-    if (!this.dragging && !this.gyro) {
-      if (Math.abs(this.vx) + Math.abs(this.vy) > 0.001) {
-        this.yaw = wrap(this.yaw + this.vx * dt);
-        this.pitch = clamp(this.pitch + this.vy * dt, -90, 90);
-        const k = Math.exp(-dt / 180); this.vx *= k; this.vy *= k;
-        this.dirty = true;
-      } else if (this.autorotate) {
-        this.yaw = wrap(this.yaw + dt * 0.004); this.dirty = true;
+    const g = this.goal;
+    if (!this.gyro) {
+      if (!this.dragging) {
+        // Инерция после отпускания: скорость плавно затухает
+        g.yaw += this.vx * dt; g.pitch += this.vy * dt;
+        const k = Math.exp(-dt / 350); this.vx *= k; this.vy *= k;
+        // Автовращение: мягкий разгон до 2.5 градуса в секунду
+        const want = this.autorotate && performance.now() > this.idleFrom ? 0.0025 : 0;
+        this.spin += (want - this.spin) * (1 - Math.exp(-dt / 900));
+        g.yaw += this.spin * dt;
       }
+      this.keepInside();
+      const k = 1 - Math.exp(-dt / 90), dy = g.yaw - this.yaw, dp = g.pitch - this.pitch;
+      if (Math.abs(dy) + Math.abs(dp) > 1e-4) { this.yaw += dy * k; this.pitch += dp * k; this.dirty = true; }
     }
+    const df = g.fov - this.fov;
+    if (Math.abs(df) > 1e-3) { this.fov += df * (1 - Math.exp(-dt / 120)); this.dirty = true; }
     if (!this.dirty || !this.ready) return;
     this.dirty = false;
     const gl = this.gl, dpr = Math.min(devicePixelRatio || 1, 2);
@@ -176,7 +245,7 @@ export class Pano {
     let moved = 0, lastT = 0, pinch = 0;
     this.vx = this.vy = 0;
     const perPx = () => 2 * this.scale()[0] / this.root.clientWidth / RAD;
-    const zoom = k => { this.fov = clamp(this.fov * k, 30, 115); this.dirty = true; };
+    const zoom = k => { this.goal.fov = clamp(this.goal.fov * k, 30, 115); this.keepInside(); this.touch(); };
     this.zoom = zoom;
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     c.addEventListener('pointerdown', e => {
@@ -186,7 +255,7 @@ export class Pano {
       if (pts.size === 1) moved = 0;
       if (pts.size === 2) { pinch = dist(); moved = 99; }
       this.dragging = true; this.vx = this.vy = 0; lastT = performance.now();
-      this.autorotate = false;
+      this.touch();
     });
     c.addEventListener('pointermove', e => {
       const p = pts.get(e.pointerId);
@@ -197,15 +266,16 @@ export class Pano {
       moved += Math.abs(dx) + Math.abs(dy);
       const k = perPx(), now = performance.now(), dt = Math.max(now - lastT, 8); lastT = now;
       if (this.gyro) { this.gyro.offset -= dx * k; this.applyGyro(); return; }
-      this.yaw = wrap(this.yaw - dx * k);
-      this.pitch = clamp(this.pitch + dy * k, -90, 90);
-      this.vx = clamp(-dx * k / dt, -0.1, 0.1); this.vy = clamp(dy * k / dt, -0.1, 0.1);
-      this.dirty = true;
+      this.goal.yaw -= dx * k; this.goal.pitch += dy * k;
+      // Скорость усредняется, чтобы рывок руки не раскручивал панораму
+      this.vx = clamp(this.vx * 0.6 - dx * k / dt * 0.4, -0.04, 0.04);
+      this.vy = clamp(this.vy * 0.6 + dy * k / dt * 0.4, -0.04, 0.04);
     });
     const end = e => {
       if (!pts.delete(e.pointerId)) return;
       if (pts.size) { this.vx = this.vy = 0; return; }
       this.dragging = false;
+      this.touch();
       if (performance.now() - lastT > 80) this.vx = this.vy = 0;
       if (e.type === 'pointerup' && moved < 6 && this.onclick) {
         this.vx = this.vy = 0;
@@ -223,6 +293,9 @@ export class Pano {
     if (this.gyro) {
       removeEventListener('deviceorientation', this.gyro.fn);
       this.gyro = null; this.dirty = true;
+      this.vx = this.vy = 0;
+      this.goal.yaw = this.yaw; this.goal.pitch = this.pitch;
+      this.touch();
       return false;
     }
     if (typeof DeviceOrientationEvent === 'undefined') throw new Error('Гироскоп недоступен');
@@ -276,5 +349,7 @@ export function sceneUrls(base, scene, maxTex) {
   const urls = [base + scene.id + '_s.jpg', base + scene.id + '_m.jpg'];
   const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
   if (scene.large && maxTex >= 8192 && !phone) urls.push(base + scene.id + '_l.jpg');
+  // 16K занимает около 700 МБ видеопамяти, поэтому только для мощных компьютеров
+  if (scene.xl && maxTex >= 16384 && !matchMedia('(pointer: coarse)').matches && (navigator.deviceMemory ?? 8) >= 8) urls.push(base + scene.id + '_x.jpg');
   return urls;
 }

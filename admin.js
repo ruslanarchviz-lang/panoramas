@@ -1,4 +1,4 @@
-import { Pano, makeSpot, sceneUrls } from './pano.js';
+import { Pano, makeSpot, sceneUrls } from './pano.js?v=2';
 
 const $ = id => document.getElementById(id);
 const API = 'https://api.github.com';
@@ -146,7 +146,7 @@ function select(s) {
   $('props').hidden = $('stagebar').hidden = !s;
   render();
   if (!s) return;
-  pano.load(local.get(s.id) || sceneUrls(rawBase(tour.id), s, pano.maxTex), s.view)
+  pano.load(local.get(s.id) || sceneUrls(rawBase(tour.id), s, pano.maxTex), { ...s.view, limit: s.limit })
     .catch(e => status(e.message, true));
 }
 
@@ -218,20 +218,34 @@ $('delscene').onclick = () => {
   const id = current.id;
   tour.scenes = tour.scenes.filter(s => s.id !== id);
   for (const s of tour.scenes) s.spots = s.spots.filter(h => h.to !== id);
-  for (const k of ['_s.jpg', '_m.jpg', '_l.jpg']) blobs.delete(id + k);
+  for (const k of ['_s.jpg', '_m.jpg', '_l.jpg', '_x.jpg']) blobs.delete(id + k);
   local.get(id)?.forEach(u => URL.revokeObjectURL(u)); local.delete(id);
   if (tour.start === id) tour.start = tour.scenes[0]?.id ?? null;
   touch(); select(tour.scenes[0] || null);
 };
 
 /* ---------- Загрузка файлов ---------- */
-async function resize(bmp, w, q) {
+// Определяет, как разместить картинку на сфере: h — высота исходника, limit — видимая половина высоты
+function layout(w, h) {
+  const r = w / h, near = v => Math.abs(r / v - 1) < 0.015;
+  if (near(2)) return { h };
+  if (near(1)) return { h: h / 2, note: 'стереопанорама, взят верхний кадр' };
+  if (near(6) || near(12)) throw new Error('это кубическая развёртка, сохраните панораму как Spherical 2:1');
+  if (r > 2) return { h, limit: 180 / r, note: 'широкая панорама, обзор вверх и вниз ограничен' };
+  throw new Error(`${w}×${h} похоже на обычный рендер, а не на панораму 360°. Нужны пропорции 2:1 или шире`);
+}
+// Всегда выдаёт кадр 2:1; широкая панорама ложится по центру, сверху и снизу чёрные поля
+async function resize(bmp, place, w, q) {
   const c = document.createElement('canvas');
   c.width = w; c.height = w / 2;
-  const x = c.getContext('2d');
+  const x = c.getContext('2d', { alpha: false });
+  if (!x) throw new Error('не хватило памяти для обработки');
   x.imageSmoothingQuality = 'high';
-  x.drawImage(bmp, 0, 0, c.width, c.height);
-  const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+  const h = place.limit ? Math.round(c.height * place.limit / 90) : c.height;
+  x.drawImage(bmp, 0, 0, bmp.width, place.h, 0, (c.height - h) / 2, w, h);
+  let b = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+  // Слишком большие файлы GitHub не примет
+  while (b && b.size > 35e6 && q > 0.5) { q -= 0.12; b = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); }
   c.width = c.height = 0;
   if (!b) throw new Error('не хватило памяти для обработки');
   return b;
@@ -239,27 +253,30 @@ async function resize(bmp, w, q) {
 async function addFiles(files) {
   if (busy) return;
   setBusy(true);
-  const errors = [], target = tour;
+  const errors = [], notes = [], target = tour, cap = +$('quality').value;
   let first = null, n = 0;
   for (const f of files) {
     status(`Обрабатываю ${++n} из ${files.length}: ${f.name}`);
     try {
       const bmp = await createImageBitmap(f).catch(() => { throw new Error('файл не читается как картинка'); });
       try {
-        if (Math.abs(bmp.width / bmp.height - 2) > 0.03) throw new Error(`нужны пропорции 2:1, а здесь ${bmp.width}×${bmp.height}`);
-        const id = uid(), large = bmp.width > 4096;
-        const out = [['_s.jpg', await resize(bmp, 1024, 0.8)], ['_m.jpg', await resize(bmp, Math.min(4096, bmp.width & ~1), 0.86)]];
-        if (large) out.push(['_l.jpg', await resize(bmp, Math.min(8192, bmp.width & ~1), 0.88)]);
+        const place = layout(bmp.width, bmp.height), top = Math.min(cap, bmp.width & ~1);
+        const id = uid(), large = top > 4096, xl = top > 8192;
+        const out = [['_s.jpg', await resize(bmp, place, 1024, 0.8)], ['_m.jpg', await resize(bmp, place, Math.min(4096, top), 0.86)]];
+        if (large) out.push(['_l.jpg', await resize(bmp, place, Math.min(8192, top), 0.88)]);
+        if (xl) out.push(['_x.jpg', await resize(bmp, place, top, 0.84)]);
+        if (place.note) notes.push(`${f.name}: ${place.note}`);
         for (const [k, b] of out) blobs.set(id + k, b);
         local.set(id, out.map(o => URL.createObjectURL(o[1])));
-        const s = { id, name: f.name.replace(/\.[^.]+$/, '').slice(0, 80), large, view: { yaw: 0, pitch: 0, fov: 90 }, spots: [] };
+        const s = { id, name: f.name.replace(/\.[^.]+$/, '').slice(0, 80), large, xl, limit: place.limit, view: { yaw: 0, pitch: 0, fov: 90 }, spots: [] };
         target.scenes.push(s); target.start ??= id; first ??= s; touch();
       } finally { bmp.close(); }
     } catch (e) { errors.push(`${f.name}: ${e.message}`); }
   }
   setBusy(false);
   if (first) select(first);
-  status(errors.length ? 'Не добавлены. ' + errors.join('; ') : 'Панорамы добавлены. Чтобы их увидели клиенты, нажмите «Опубликовать».', errors.length > 0);
+  const extra = notes.length ? ' ' + notes.join('; ') + '.' : '';
+  status((errors.length ? 'Не добавлены. ' + errors.join('; ') + '.' : 'Панорамы добавлены. Чтобы их увидели клиенты, нажмите «Опубликовать».') + extra, errors.length > 0);
 }
 $('files').onchange = () => { const f = [...$('files').files]; $('files').value = ''; if (f.length) addFiles(f); };
 addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });

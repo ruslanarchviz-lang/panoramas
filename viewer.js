@@ -1,4 +1,4 @@
-import { Pano, makeSpot, sceneUrls } from './pano.js';
+import { Pano, makeSpot, sceneUrls } from './pano.js?v=2';
 
 const $ = id => document.getElementById(id);
 const say = text => { $('message').textContent = text; $('message').hidden = !text; };
@@ -27,7 +27,7 @@ async function main() {
     thumbs.get(scene.id)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     $('progress').style.width = '8%';
     try {
-      const ok = await pano.load(sceneUrls(base, scene, pano.maxTex), scene.view,
+      const ok = await pano.load(sceneUrls(base, scene, pano.maxTex), { ...scene.view, limit: scene.limit },
         p => { $('progress').style.width = p < 1 ? p * 100 + '%' : '0'; });
       if (!ok) return;
       say('');
@@ -52,8 +52,9 @@ async function main() {
     }
   }
 
-  $('rotate').onclick = () => { pano.autorotate = !pano.autorotate; };
-  setInterval(() => $('rotate').setAttribute('aria-pressed', pano.autorotate), 200);
+  const spin = on => { pano.autorotate = on; $('rotate').setAttribute('aria-pressed', on); };
+  $('rotate').onclick = () => { spin(!pano.autorotate); pano.idleFrom = 0; };
+  spin(!matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (matchMedia('(pointer: coarse)').matches && window.DeviceOrientationEvent) {
     $('gyro').hidden = false;
     $('gyro').onclick = async () => {
@@ -66,7 +67,7 @@ async function main() {
   } else $('full').hidden = true;
   addEventListener('keydown', e => {
     const d = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
-    if (d) { const v = pano.getView(); pano.setView({ yaw: v.yaw + d[0], pitch: v.pitch + d[1], fov: v.fov }); e.preventDefault(); }
+    if (d) { pano.nudge(...d); e.preventDefault(); }
     if (e.key === '+' || e.key === '=') pano.zoom(0.9);
     if (e.key === '-') pano.zoom(1.1);
   });

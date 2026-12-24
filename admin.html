@@ -41,6 +41,11 @@
     <div class="cols">
       <div>
         <label>Название тура<input id="tourtitle" maxlength="120"></label>
+        <label>Качество новых панорам<select id="quality">
+          <option value="4096">До 4K: быстрая загрузка</option>
+          <option value="8192" selected>До 8K: обычное</option>
+          <option value="16384">До 16K: максимум деталей</option>
+        </select></label>
         <label id="drop"><input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple>Перетащите панорамы сюда<br>или нажмите, чтобы выбрать</label>
         <h2>Панорамы</h2>
         <div id="scenes"></div>
@@ -67,6 +72,6 @@
     </div>
   </section>
 </main>
-<script type="module" src="admin.js"></script>
+<script type="module" src="admin.js?v=2"></script>
 </body>
 </html>
