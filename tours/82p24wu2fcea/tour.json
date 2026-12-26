@@ -1,0 +1,296 @@
+{
+ "id": "82p24wu2fcea",
+ "title": "Жаворонки",
+ "updated": 1798272677157,
+ "start": "tchgz4",
+ "scenes": [
+  {
+   "id": "tchgz4",
+   "name": "360_001_F1_Prikhozhaya001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "7ehll9",
+   "name": "360_002_F1_Sanuzel001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "8qeqku",
+   "name": "360_003_F1_Garderob001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "8gi31y",
+   "name": "360_004_F1_Kotelnaya001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "qirv1o",
+   "name": "360_005_F1_Gostinaya001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "0jt7wo",
+   "name": "360_006_F1_Kladovaya001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "443yit",
+   "name": "360_007_F1_Spalnya001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "g5t64n",
+   "name": "360_008_F1_Igrovaya001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "ngaz3g",
+   "name": "360_009_F1_Detskaya_M001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "8mmogd",
+   "name": "360_010_F1_Detskaya_D001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "kv9m6o",
+   "name": "360_011_F1_Sanuzel002_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "gvq6xc",
+   "name": "360_012_F1_Khammam001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "9mqj93",
+   "name": "360_013_F1_Koridor001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "ajzzjg",
+   "name": "360_014_F1_Koridor002_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "y74p2x",
+   "name": "360_015_F1_Koridor003_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "khjhf1",
+   "name": "360_016_F1_Kino001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "diz1z3",
+   "name": "360_017_F2_Holl001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "3udhfq",
+   "name": "360_018_F2_Spalnya001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "51tejl",
+   "name": "360_019_F2_Garderob001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "vcjnuf",
+   "name": "360_020_F2_Garderob002_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "i2py0b",
+   "name": "360_021_F2_Sanuzel001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "2wutov",
+   "name": "360_022_F2_Kabinet001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "x8dld4",
+   "name": "360_023_F2_Kladovaya001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  },
+  {
+   "id": "95m4zn",
+   "name": "360_024_F2_Sportzal001_0000",
+   "large": false,
+   "xl": false,
+   "view": {
+    "yaw": 0,
+    "pitch": 0,
+    "fov": 90
+   },
+   "spots": []
+  }
+ ]
+}
